@@ -1,6 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 import type { GroveConfig } from './instances-utils.ts'
-import { dashboardPortFor, dashboardPorts, hubPort, portsFor, urlStatus } from './port-utils.ts'
+import {
+  dashboardPortFor,
+  dashboardPorts,
+  hubPort,
+  portsFor,
+  portsJson,
+  urlStatus,
+} from './port-utils.ts'
 
 const slot = (portBase: number) => ({ portBase, cmd: [], env: {} })
 const dualConfig: GroveConfig = {
@@ -146,6 +153,22 @@ describe('hubPort', () => {
   test('falls back to the default on an empty or non-numeric override', () => {
     expect(hubPort('')).toBe(5050)
     expect(hubPort('abc')).toBe(5050)
+  })
+})
+
+describe('portsJson (URL-3)', () => {
+  test('dual mode prints be and fe', () => {
+    expect(portsJson({ kind: 'dual', be: 8123, fe: 5216 })).toBe('{"be":8123,"fe":5216}')
+  })
+
+  test('single mode prints server', () => {
+    expect(portsJson({ kind: 'single', port: 5200 })).toBe('{"server":5200}')
+  })
+
+  test('matches portsFor for a real worktree name', () => {
+    const p = portsFor('feat+x', dualConfig)
+    if (p.kind !== 'dual') throw new Error('expected dual')
+    expect(JSON.parse(portsJson(p))).toEqual({ be: p.be, fe: p.fe })
   })
 })
 

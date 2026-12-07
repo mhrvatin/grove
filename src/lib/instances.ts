@@ -18,6 +18,7 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { assignColor } from './color-utils.ts'
+import { prefixLines } from './foreground-utils.ts'
 import {
   type GroveConfig,
   type GroveSlot,
@@ -283,6 +284,82 @@ export function spawnDetached(
     stderr: fd,
   })
   proc.unref()
+}
+
+// Async twin of waitForPort for foreground mode (UP-7): it yields to the event
+// loop between probes, so the attached slots' output pipes keep draining while
+// grove waits. A blocked pipe would stall a chatty server before it binds.
+export async function waitForPortAsync(port: number): Promise<number> {
+  for (let t = 0; t < 60; t++) {
+    const [pid] = lsofPids(port, true)
+    if (pid) return pid
+    await Bun.sleep(500)
+  }
+  return 0
+}
+
+export type AttachedSlot = {
+  pid: number
+  exited: Promise<{ exitCode: number | null; signal: string | null }>
+}
+
+// Launch a slot attached to grove for foreground mode (UP-7, UP-8). It runs in
+// its own process group (`detached`), so a terminal Ctrl-C reaches only grove,
+// which then stops the slots itself (UP-9). stdout/stderr are piped: each chunk
+// goes to the log file as is and to grove's stdout with a per-line prefix.
+export function spawnAttached(
+  cmd: string[],
+  opts: {
+    cwd: string
+    env: Record<string, string>
+    logFile: string
+    prefix: string
+  },
+): AttachedSlot {
+  const fd = openSync(opts.logFile, 'w') // truncate on each start (UP-5)
+  const proc = Bun.spawn(cmd, {
+    cwd: opts.cwd,
+    env: { ...process.env, ...opts.env },
+    stdin: 'ignore',
+    stdout: 'pipe',
+    stderr: 'pipe',
+    detached: true,
+  })
+  // A closed stdout (the supervising tool went away) must not stop the log file.
+  const echo = (text: string): void => {
+    try {
+      process.stdout.write(text)
+    } catch {
+      // stdout is gone; the log file still gets every byte
+    }
+  }
+  const pump = async (stream: ReadableStream<Uint8Array>): Promise<void> => {
+    const decoder = new TextDecoder()
+    let carry = ''
+    for await (const bytes of stream) {
+      writeFileSync(fd, bytes)
+      const r = prefixLines(carry, decoder.decode(bytes, { stream: true }), opts.prefix)
+      carry = r.rest
+      if (r.out) echo(r.out)
+    }
+    if (carry) echo(`${opts.prefix}${carry}\n`)
+  }
+  // A server's own children can hold the pipes open after it exits, so the slot
+  // counts as exited when its process does, not when the pipes close.
+  void Promise.all([pump(proc.stdout), pump(proc.stderr)]).finally(() => closeSync(fd))
+  const exited = proc.exited.then(() => ({ exitCode: proc.exitCode, signal: proc.signalCode }))
+  return { pid: proc.pid, exited }
+}
+
+// SIGTERM a foreground slot's whole process group (UP-9). The group may be gone
+// already; that is not an error.
+export function killProcessGroup(pid: number): void {
+  if (pid <= 0) return // see killByPortAndPids: never signal group 0
+  try {
+    process.kill(-pid, 'SIGTERM')
+  } catch {
+    // already exited
+  }
 }
 
 // Run config.prestart (e.g. ['just', 'migrate']) once against the shared DB
