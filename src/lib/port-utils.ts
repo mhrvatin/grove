@@ -71,3 +71,10 @@ export function urlStatus(appPort: number, live: boolean): { line: string; code:
   const url = `http://localhost:${appPort}`
   return live ? { line: url, code: 0 } : { line: `${url} (down)`, code: 1 }
 }
+
+// The `grove ports` line (URL-3): slot name → port, as one line of JSON.
+export function portsJson(ports: Ports): string {
+  return JSON.stringify(
+    ports.kind === 'single' ? { server: ports.port } : { be: ports.be, fe: ports.fe },
+  )
+}

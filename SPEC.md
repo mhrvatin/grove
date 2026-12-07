@@ -94,6 +94,10 @@ lists every running dashboard.
 | UP-4 | Done | `grove up` SHALL run `config.prestart` once (if defined) against the shared resources before launching the slots. Prestarts SHALL be safe to repeat (e.g. idempotent migrations). |
 | UP-5 | Done | `grove up` SHALL launch each slot **detached** (surviving terminal close / SIGHUP), `cd`'d into the worktree, with `slot.env(ports)` exported and stdout+stderr redirected to that slot's log file (truncated on each start). |
 | UP-6 | Done | `grove up` SHALL wait ~30s for each port to bind, capture the listening pid, and write `<.grove>/instances/<name>.json`. If a port never binds it SHALL record pid `0` and print a warning pointing at the logs. |
+| UP-7 | Done | `grove up --foreground` SHALL launch the slots as UP-1 to UP-6 describe (same precheck, prestart, env, log files and instance record), except that each slot runs attached to grove instead of detached (UP-5), in its own process group, so a terminal Ctrl-C reaches only grove. Grove SHALL then keep running until the slots are stopped. It is meant for tools that supervise a long-running dev-server command, such as an editor's preview pane. |
+| UP-8 | Done | In foreground mode each slot's stdout and stderr SHALL still go to its log file (UP-5), and SHALL also be copied to grove's stdout, one line at a time, with each line prefixed by the slot name (`[be] `, `[fe] ` or `[server] `). |
+| UP-9 | Done | On `SIGINT`, `SIGTERM` or `SIGHUP`, foreground mode SHALL stop the instance as `grove down` does (DOWN-1 to DOWN-3), also signal each slot's process group, and exit `0`. |
+| UP-10 | Done | If a slot process exits while foreground mode runs, grove SHALL stop the remaining slots as in UP-9, name the slot and its exit status, and exit non-zero. If the instance record is already gone when the slot exits (a `grove down` or a dashboard stop), grove SHALL exit `0` instead. |
 
 ## 4. Teardown — `grove down [name | --all]` (`DOWN`)
 
@@ -183,6 +187,7 @@ lists every running dashboard.
 |----|--------|-------------|
 | URL-1 | Done | `grove url` SHALL print the frontend URL of a worktree (no arg = current worktree; an arg resolves like UP-1). The URL SHALL be derived statelessly from `portsFor` (PORT-1/3), never guessed or scanned, so it is correct even when the server is down. |
 | URL-2 | Done | `grove url` SHALL report liveness from a port probe (DASH-4): when the frontend port has a listener it SHALL print the bare URL and exit `0`; when it does not it SHALL print the URL with a ` (down)` suffix and exit non-zero. This makes it the single sanctioned way for an agent to find the running app and branch on up/down without parsing or guessing ports. |
+| URL-3 | Done | `grove ports [name]` SHALL print the worktree's ports as one line of JSON (an arg resolves like UP-1): `{"be":<port>,"fe":<port>}` in dual mode, `{"server":<port>}` in single mode. The ports SHALL come from `portsFor` (PORT-3), and it SHALL exit `0` whether or not anything is listening, so a script can use the ports to set up a tool before the app starts. |
 
 ## 10. Hub — `grove hub start` / `grove hub stop` (`HUB`)
 
