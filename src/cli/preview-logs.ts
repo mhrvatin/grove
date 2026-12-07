@@ -17,6 +17,13 @@ const logsDir = resolve(process.argv[2] ?? join(groveDir, 'fixtures', 'logs'))
 const API_PORT = 4190
 const UI_PORT = 5190
 
+// DNS rebinding guard: a page on another site that rebinds its name to
+// 127.0.0.1 still sends its own name as Host. The Vite proxy keeps the
+// browser's Host, so the UI port's names are allowed too.
+const ALLOWED_HOSTS = new Set(
+  [API_PORT, UI_PORT].flatMap((p) => [`127.0.0.1:${p}`, `localhost:${p}`]),
+)
+
 function names(): string[] {
   return readdirSync(logsDir)
     .filter((f) => f.endsWith('-server.log'))
@@ -33,10 +40,14 @@ Bun.serve({
   hostname: '127.0.0.1',
   port: API_PORT,
   fetch(req) {
+    if (!ALLOWED_HOSTS.has(req.headers.get('host') ?? '')) {
+      return new Response('forbidden', { status: 403 })
+    }
     const [, api, action, name] = new URL(req.url).pathname.split('/')
     if (api !== 'api') return new Response('not found', { status: 404 })
     if (action === 'meta') {
-      return Response.json({ repoName: 'log-preview', repoRoot: logsDir, color: null })
+      // No real path: the preview has no repo, and the path would leak the folder.
+      return Response.json({ repoName: 'log-preview', repoRoot: 'log-preview', color: null })
     }
     if (action === 'rows') {
       return Response.json(

@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { fetchLogs } from './api'
+import { levelClass } from './logLevel'
 import type { LogEntry, LogError, LogField } from './types'
 import { usePoll } from './usePoll'
 
@@ -80,7 +81,7 @@ function Entry({ entry }: { entry: LogEntry }) {
     )
   }
   return (
-    <div className={`ll pino lvl-${entry.level.toLowerCase()}`}>
+    <div className={`ll pino ${levelClass(entry.level)}`}>
       <span className="ts">{entry.time}</span>
       <span className="lvl">{entry.level}</span>
       <span className="body">
