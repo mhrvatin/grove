@@ -24,7 +24,8 @@ Check log viewer changes in the browser with `src/cli/preview-logs.ts` before me
 
 CLI entrypoints (single `grove` binary declared in `package.json` `bin`, run with `bun run <file> [args]`):
 
-- `grove up [target]` — launch FE+BE for a worktree (no arg = current)
+- `grove up [target]` — launch FE+BE for a worktree (no arg = current); `--foreground` stays running, streams the slots' logs and stops both slots on Ctrl-C or when one exits (UP-7 to UP-10)
+- `grove ports [target]` — print the worktree's ports as JSON, up or down (URL-3)
 - `grove down [target | --all]` — stop instances
 - `grove url [target]` — print FE URL; exits non-zero + ` (down)` suffix when nothing's listening
 - `grove start` — start the dashboard (idempotent if healthy; replaces a broken listener from a removed worktree, DASH-1d; serves prebuilt `dist/`, DASH-20), then ensure the hub is running
@@ -36,7 +37,7 @@ CLI entrypoints (single `grove` binary declared in `package.json` `bin`, run wit
 
 Everything lives under `src/`, split three ways:
 
-- `src/cli/` — `grove.ts` (the single `grove` binary entry), plus `up.ts`, `down.ts`, `url.ts`, `dashboard.ts`, `hub.ts` (each exports a `run()`/`start()`/`stop()`/`serve()` function called by `grove.ts`). Thin orchestration over `lib/`.
+- `src/cli/` — `grove.ts` (the single `grove` binary entry), plus `up.ts`, `down.ts`, `url.ts`, `ports.ts`, `dashboard.ts`, `hub.ts` (each exports a `run()`/`start()`/`stop()`/`serve()` function called by `grove.ts`). Thin orchestration over `lib/`.
 - `src/lib/` — the shared Bun/`node:*` modules + their colocated `*.test.ts`.
 - `src/web/` — the React + Vite SPA, including `dashboard.css`.
 
@@ -47,12 +48,13 @@ Vite root + entry (`index.html`), `vite.config.ts`, the two tsconfigs, `grove.co
 **Strict I/O / pure-logic split.** `src/lib/instances.ts` is the **only** module that touches the filesystem, git, `lsof`, the process table, or loads the config — everything else stays pure and unit-tested:
 
 - `src/lib/instances-utils.ts` — config/instance types, `resolveWorktreeDir` target resolution, `resolveEnv` (`${be}`/`${fe}` interpolation), `makeInstance`.
-- `src/lib/port-utils.ts` — `portsFor` (deterministic name→offset hash), `dashboardPortFor` / `dashboardPorts` (PORT-5 range), `hubPort` (PORT-6), and `urlStatus`.
+- `src/lib/port-utils.ts` — `portsFor` (deterministic name→offset hash), `dashboardPortFor` / `dashboardPorts` (PORT-5 range), `hubPort` (PORT-6), `urlStatus`, and `portsJson` (URL-3).
 - `src/lib/hub-utils.ts` — the hub's pure model: `toDashboard` (recognise an `/api/meta` reply), `staticHubResponse` / `isHubIdentity` (method gate, `/api/hub` identity, favicon), and `hubResponse` (index, `/<repoName>` redirect, duplicate-name choice page, 404; all HTML escaped).
 - `src/lib/dashboard-utils.ts` — the dashboard's pure model: `buildRows`, `apiRow`/`rowStatus`, orphan logic (`orphanInstances`/`reapTargets`/`prunedReaped`), and the security guards (`isAllowedName`/`isActionableName`/`isSameOrigin`).
 - `src/lib/log-utils.ts` — `parseLog`: turns a log file into structured entries (pino lines parsed, other lines as text with terminal escape codes removed) for the SPA to style (LOG-3b). `src/web/types.ts` mirrors `LogEntry`.
+- `src/lib/foreground-utils.ts` — `grove up --foreground`'s pure model: `prefixLines` (per-slot log prefix) and `foregroundExit` (exit code and message).
 
-The six command files in `src/cli/` are thin orchestration over those two layers. `src/cli/dashboard.ts` resolves the grove repo root via `groveDir = join(import.meta.dir, '..', '..')` (it lives two levels down) to find the prebuilt `dist/` — distinct from `repoRoot`/`mainRepoRoot()`, which is the *consumer* repo grove drives.
+The `src/cli/` command files are thin orchestration over those two layers. `src/cli/dashboard.ts` resolves the grove repo root via `groveDir = join(import.meta.dir, '..', '..')` (it lives two levels down) to find the prebuilt `dist/` — distinct from `repoRoot`/`mainRepoRoot()`, which is the *consumer* repo grove drives.
 
 **Determinism & statelessness.** Ports derive from a hash of the worktree name (`portsFor`), so the same worktree always maps to the same URLs — there is no port registry to drift. Discovery is stateless: worktrees from `git worktree list`, ports from `portsFor`, liveness from a port probe. The listening **port** (not pid/cmdline) is the canonical identity of a slot, since slot cmdlines are identical across worktrees.
 

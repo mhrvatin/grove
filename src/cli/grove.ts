@@ -4,6 +4,7 @@ import pkg from '../../package.json'
 import { serve, start, stop } from './dashboard.ts'
 import { run as runDown } from './down.ts'
 import { serveHub, startHub, stopHub } from './hub.ts'
+import { run as runPorts } from './ports.ts'
 import { run as runUp } from './up.ts'
 import { run as runUrl } from './url.ts'
 
@@ -27,7 +28,11 @@ if (process.argv[2] === 'serve') {
   program
     .command('up [target]')
     .description('Launch backend + frontend for a worktree (default: current worktree)')
-    .action(async (target = '') => runUp(target))
+    .option(
+      '--foreground',
+      'Stay running and stream slot logs; stop both slots on Ctrl-C or when one exits',
+    )
+    .action(async (target = '', opts) => runUp(target, { foreground: opts.foreground ?? false }))
 
   program
     .command('down [target]')
@@ -41,6 +46,13 @@ if (process.argv[2] === 'serve') {
       'Print the frontend URL for a worktree; exits non-zero if nothing is listening (default: current worktree)',
     )
     .action(async (target = '') => runUrl(target))
+
+  program
+    .command('ports [target]')
+    .description(
+      "Print a worktree's ports as JSON, whether or not it is running (default: current worktree)",
+    )
+    .action(async (target = '') => runPorts(target))
 
   program
     .command('start')

@@ -10,7 +10,7 @@ import {
   removeInstance,
 } from '../lib/instances.ts'
 
-function stopWorktree(name: string): void {
+export function stopWorktree(name: string): void {
   const inst = readInstance(name)
   if (!inst) {
     console.log(`not running: ${name}`)
