@@ -1,7 +1,8 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-const DASHBOARD_PORT = 4000
+// The log preview (src/cli/preview-logs.ts) points the proxy at its fake API.
+const DASHBOARD_PORT = Number(process.env['GROVE_DEV_API_PORT']) || 4000
 
 // Build to dist/ with relative asset URLs (base './') so the same index.html works
 // served straight off disk by grove-dashboard.ts's Bun.serve. In dev, proxy /api to

@@ -1,0 +1,28 @@
+
+  VITE v8.3.2  ready in 364 ms
+
+  ➜  Local:   http://localhost:9266/
+  ➜  Network: use --host to expose
+10:26:49 AM [vite] (ssr) Re-optimizing dependencies because vite config has changed
+{"level":"info","time":1795426010203,"pid":51172,"hostname":"Mac","count":0,"msg":"cache warmed"}
+{"level":"debug","time":1795426010260,"pid":51172,"hostname":"Mac","route":"/lists/[id]","ms":12,"msg":"route loaded"}
+
+[500] GET /
+Svelte error: lifecycle_outside_component
+`setContext(...)` can only be used during component initialisation
+https://svelte.dev/e/lifecycle_outside_component
+    at lifecycle_outside_component (/home/dev/app/node_modules/.vite/deps_ssr/runtime-BoxvdhmV.js?v=00df28d3:244:42)
+    at get_or_init_context_map (/home/dev/app/node_modules/.vite/deps_ssr/dev-C3amtbkR.js?v=00df28d3:100:52)
+    at setContext (/home/dev/app/node_modules/.vite/deps_ssr/dev-C3amtbkR.js?v=00df28d3:247:45)
+    at Root (/home/dev/app/.svelte-kit/generated/root.svelte:15:22)
+{"level":"info","time":1795426010500,"pid":51172,"hostname":"Mac","count":0,"msg":"cache warmed"}
+{"level":"warn","time":1795426010612,"pid":51172,"hostname":"Mac","userId":"u_8f3a","attempts":3,"msg":"upstream rate limited, retrying"}
+
+[404] GET /favicon.ico
+{"level":"info","time":1795426011102,"pid":51172,"hostname":"Mac","req":{"method":"GET","url":"/search?q=dune"},"status":200,"ms":84,"msg":"request completed"}
+{"level":"error","time":1795426011420,"pid":51172,"hostname":"Mac","listId":"l_42","err":{"type":"DrizzleQueryError","message":"Failed query: select * from \"lists\" where \"id\" = $1","stack":"Error: Failed query: select * from \"lists\" where \"id\" = $1\n    at PostgresJsPreparedQuery.queryWithCache (/home/dev/app/node_modules/drizzle-orm/pg-core/session.js:41:15)\n    at async loadList (/home/dev/app/src/lib/server/lists/lists.ts:88:18)","query":"[Redacted]","cause":{"type":"PostgresError","message":"relation \"lists\" does not exist","stack":"PostgresError: relation \"lists\" does not exist\n    at ErrorResponse (/home/dev/app/node_modules/postgres/src/connection.js:794:26)","name":"PostgresError","code":"42P01","severity":"ERROR"}},"msg":"list load failed"}
+10:26:51 AM [vite] (ssr) page reload src/lib/server/lists/lists.ts
+10:26:51 AM [vite] (ssr) page reload src/routes/lists/[id]/+page.server.ts
+{"level":"fatal","time":1795426012003,"pid":51172,"hostname":"Mac","err":{"type":"Error","message":"connect ECONNREFUSED 127.0.0.1:5432","stack":"Error: connect ECONNREFUSED 127.0.0.1:5432\n    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1611:16)","code":"ECONNREFUSED","port":5432},"msg":"database unreachable, shutting down"}
+10:26:53 AM [vite] .env changed, restarting server...
+10:26:53 AM [vite] server restarted.

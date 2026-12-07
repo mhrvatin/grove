@@ -21,9 +21,25 @@ export type ApiRow = {
   orphaned: boolean
 }
 
-// Keyed logs GET /api/logs/<name> returns (LOG-1), already formatted server-side.
+// Structured log entries (LOG-3b). Mirrors LogEntry in src/lib/log-utils.ts by
+// hand; keep the two in sync.
+export type LogField = { key: string; value: string }
+export type LogError = { label: string; head: string; stack: string[]; fields: LogField[] }
+export type LogEntry =
+  | {
+      kind: 'pino'
+      time: string
+      level: string
+      msg: string
+      fields: LogField[]
+      errors: LogError[]
+    }
+  | { kind: 'text'; text: string; tone?: 'error' | 'warn' | 'frame' }
+  | { kind: 'tagged'; time: string; tag: string; scope?: string; text: string }
+
+// Keyed logs GET /api/logs/<name> returns (LOG-1a), each parsed server-side.
 // dual mode → { up, be, fe }; single mode → { up, server }.
-export type Logs = { up: string; be?: string; fe?: string; server?: string }
+export type Logs = { up: LogEntry[]; be?: LogEntry[]; fe?: LogEntry[]; server?: LogEntry[] }
 
 // GET /api/meta (DASH-19b) — the repo this dashboard instance is serving, since
 // the built SPA in dist/ is shared across all repos and only the running server

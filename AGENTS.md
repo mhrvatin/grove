@@ -17,7 +17,10 @@ bun run build:bundle   # vite build only — no typecheck; run this and commit d
 bun test               # all tests (colocated *.test.ts under src/lib/ and src/web/)
 bun test src/lib/port-utils.test.ts # single file
 bun test -t "substring"             # tests matching a name
+bun run src/cli/preview-logs.ts [logs-dir]  # preview the log viewer on http://localhost:5190 (default: fixtures/logs)
 ```
+
+Check log viewer changes in the browser with `src/cli/preview-logs.ts` before merging. It serves a fake dashboard API from a folder of `<name>-server.log` files and starts Vite with hot reload, so it needs no consumer repo. It is dev tooling, not part of the `grove` binary.
 
 CLI entrypoints (single `grove` binary declared in `package.json` `bin`, run with `bun run <file> [args]`):
 
@@ -47,10 +50,11 @@ Vite root + entry (`index.html`), `vite.config.ts`, the two tsconfigs, `grove.co
 - `src/lib/instances-utils.ts` — config/instance types, `resolveWorktreeDir` target resolution, `resolveEnv` (`${be}`/`${fe}` interpolation), `makeInstance`.
 - `src/lib/port-utils.ts` — `portsFor` (deterministic name→offset hash), `dashboardPortFor` / `dashboardPorts` (PORT-5 range), `hubPort` (PORT-6), `urlStatus`, and `portsJson` (URL-3).
 - `src/lib/hub-utils.ts` — the hub's pure model: `toDashboard` (recognise an `/api/meta` reply), `staticHubResponse` / `isHubIdentity` (method gate, `/api/hub` identity, favicon), and `hubResponse` (index, `/<repoName>` redirect, duplicate-name choice page, 404; all HTML escaped).
-- `src/lib/dashboard-utils.ts` — the dashboard's pure model: `buildRows`, `apiRow`/`rowStatus`, orphan logic (`orphanInstances`/`reapTargets`/`prunedReaped`), the security guards (`isAllowedName`/`isActionableName`/`isSameOrigin`), and `formatPinoLog`.
+- `src/lib/dashboard-utils.ts` — the dashboard's pure model: `buildRows`, `apiRow`/`rowStatus`, orphan logic (`orphanInstances`/`reapTargets`/`prunedReaped`), and the security guards (`isAllowedName`/`isActionableName`/`isSameOrigin`).
+- `src/lib/log-utils.ts` — `parseLog`: turns a log file into structured entries (pino lines parsed, other lines as text with terminal escape codes removed) for the SPA to style (LOG-3b). `src/web/types.ts` mirrors `LogEntry`.
 - `src/lib/foreground-utils.ts` — `grove up --foreground`'s pure model: `prefixLines` (per-slot log prefix) and `foregroundExit` (exit code and message).
 
-The `src/cli/` files are thin orchestration over those two layers. `src/cli/dashboard.ts` resolves the grove repo root via `groveDir = join(import.meta.dir, '..', '..')` (it lives two levels down) to find the prebuilt `dist/` — distinct from `repoRoot`/`mainRepoRoot()`, which is the *consumer* repo grove drives.
+The `src/cli/` command files are thin orchestration over those two layers. `src/cli/dashboard.ts` resolves the grove repo root via `groveDir = join(import.meta.dir, '..', '..')` (it lives two levels down) to find the prebuilt `dist/` — distinct from `repoRoot`/`mainRepoRoot()`, which is the *consumer* repo grove drives.
 
 **Determinism & statelessness.** Ports derive from a hash of the worktree name (`portsFor`), so the same worktree always maps to the same URLs — there is no port registry to drift. Discovery is stateless: worktrees from `git worktree list`, ports from `portsFor`, liveness from a port probe. The listening **port** (not pid/cmdline) is the canonical identity of a slot, since slot cmdlines are identical across worktrees.
 

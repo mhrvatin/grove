@@ -15,7 +15,6 @@ import {
   basename,
   buildRows,
   dashboardActionError,
-  formatPinoLog,
   instanceLogSections,
   instancePids,
   instancePorts,
@@ -39,6 +38,7 @@ import {
   spawnDetached,
 } from '../lib/instances.ts'
 import { isSingleConfig } from '../lib/instances-utils.ts'
+import { type LogEntry, parseLog } from '../lib/log-utils.ts'
 import { dashboardPortFor } from '../lib/port-utils.ts'
 
 const repoRoot = mainRepoRoot()
@@ -218,13 +218,10 @@ export function serve(): void {
         const config = await loadConfig()
         const mode = isSingleConfig(config) ? 'single' : 'dual'
         const sections = instanceLogSections(join(groveRoot(), 'logs'), name, mode)
-        const body: Record<string, string> = {}
-        // BE and server logs may be pino one-line JSON (no TTY → no pino-pretty);
-        // expand them to human, timestamped lines. Non-pino lines pass through.
-        for (const s of sections) {
-          const raw = tail(s.path)
-          body[s.key] = s.key === 'be' || s.key === 'server' ? formatPinoLog(raw) : raw
-        }
+        // Each log goes out as structured entries (LOG-3b): pino JSON lines parsed,
+        // other lines as text with terminal escape codes removed. The SPA styles them.
+        const body: Record<string, LogEntry[]> = {}
+        for (const s of sections) body[s.key] = parseLog(tail(s.path))
         return Response.json(body)
       }
       return new Response('not found', { status: 404 })
