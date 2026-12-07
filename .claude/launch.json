@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "log-preview",
+      "runtimeExecutable": "bun",
+      "runtimeArgs": ["run", "src/cli/preview-logs.ts"],
+      "port": 5190
+    }
+  ]
+}
